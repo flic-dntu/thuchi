@@ -1,6 +1,62 @@
 <!DOCTYPE html>
 <!--
 ================================================================================
+  SỔ THU CHI FLIC  —  V2.13.0   (30/12/2026)
+  Tách "BIDV Thầy Mỹ" thành nguồn tiền riêng
+================================================================================
+  Nền: V2.12.0 (28/12/2026). Ghi chú các bản trước giữ nguyên ở dưới.
+
+  VÌ SAO
+  ------
+  Trung tâm có HAI chỗ cùng mang tên BIDV, lâu nay phần mềm gom làm một nên
+  không đối soát được chỗ nào ra chỗ nào:
+    · BIDV          — tài khoản của Trung tâm, nhận lệ phí thi đóng qua web
+    · BIDV Thầy Mỹ  — két tiền gửi ngoài, Trung tâm xem như tiền mặt
+  Kế toán đề nghị tách, Ban lãnh đạo duyệt 30/12/2026.
+
+  THAY ĐỔI — chỉ 1 hàm
+  --------------------
+  So với V2.12.0: 1 hàm đổi (chuanNguon), 0 hàm mới, 0 hàm mất.
+  KHÔNG chạm tới hàm kế toán nào: tonQuyHienTai() · tonQuyTheoNguon()
+  · cnPhatSinh() · cnTinhTNCN() · laNgoaiDoanhThu() · congNoCompute()
+  · trichNopRows() · taiPhiCompute() · doiSoatCompute() · savePhieu()
+  — tất cả giống hệt từng byte. Tổng tồn quỹ không đổi một đồng.
+
+  1. Danh sách nguồn tiền: 6 -> 7, thêm "BIDV Thầy Mỹ".
+  2. Xếp vào nhóm TIỀN MẶT, cùng VIB · AB Bank · Tiền giấy — theo đúng cách
+     Kế toán vẫn phân nhóm trong bảng đối chiếu.
+  3. chuanNguon(): tên bắt đầu bằng "BIDV" mà có chữ "Mỹ" thì về nguồn mới
+     ("BIDV ANH MỸ" · "BIDV A Mỹ" · "BIDV Thầy Mỹ"); "BIDV" trơn và
+     "BIDV Trung tâm" vẫn là tài khoản của Trung tâm.
+  Ô chọn ở Phiếu Thu, Phiếu Chi và bảng Đối soát quỹ tự có mục mới, vì cả ba
+  đều đọc từ cùng một danh sách.
+
+  ĐIỀU PHẢI BIẾT TRƯỚC KHI DÙNG
+  -----------------------------
+  Các phiếu nhập ngày 30/12/2026 đang để nguồn "Tiền giấy" nhưng thực chất là
+  BIDV Thầy Mỹ — Kế toán phải sửa tay sang nguồn mới:
+    · 13/01 chi 130.000.000  · 06/02 thu 140.000.000
+    · 02/12 thu 300.000.000  · 7 phiếu thu của 7 cặp chuyển từ VIB (324.000.000)
+  Sửa xong, Tiền giấy sẽ ÂM khoảng 580 triệu. Đây KHÔNG phải lỗi mới: số âm
+  đó vốn đã có, trước nay bị 634 triệu của BIDV Thầy Mỹ che lấp. Tách ra thì
+  lộ, lộ mới sửa được.
+
+  ĐÃ KIỂM CHỨNG
+  -------------
+  · 27/27 phép thử gom tên nguồn: 5 cách viết của BIDV Thầy Mỹ về đúng nguồn
+    mới; "BIDV", "bidv", "BIDV Trung tâm", "BIDV Bank" ở lại BIDV; 13 phép
+    thử các nguồn cũ không đổi; mỗi tên trong danh sách tự chuẩn hoá về chính nó.
+  · Đối chiếu md5 toàn bộ hàm với V2.12.0 — đúng 1 hàm đổi, 0 hàm mất.
+  · Render ảnh bản thật khối tồn quỹ với đủ 7 nguồn.
+  · Cú pháp JS sạch.
+
+  ĐƯỜNG LUI: up lại V2.12.0. Không đổi cấu trúc dữ liệu, không đổi luật
+  Firestore, không đổi Cloud Function. Phiếu đã ghi "BIDV Thầy Mỹ" khi lùi về
+  V2.12.0 sẽ hiện lại trong nhóm BIDV, không mất dữ liệu.
+================================================================================
+-->
+<!--
+================================================================================
   SỔ THU CHI FLIC  —  V2.12.0   (28/12/2026)
   Chặn thiếu nguồn tiền · Màn Đối soát quỹ · Cảnh báo nguồn âm
 ================================================================================
@@ -603,7 +659,7 @@
       <div class="vline"></div>
       <div>
         <h1>Sổ Thu Chi</h1>
-        <div class="ver">Phiên bản: V2.12.0</div>
+        <div class="ver">Phiên bản: V2.13.0</div>
       </div>
     </div>
     <div class="row" style="gap:8px;">
@@ -1460,8 +1516,15 @@ function tonQuyHienTai(){
      BIDV       : "BIDV" · "BIDV ANH MỸ" · "BIDV A Mỹ"
    chuanNguon() gom hết về 6 tên chuẩn. Phiếu không khớp tên nào thì vào nhóm
    "chưa ghi nguồn" — app KHÔNG tự đoán, để còn biết mà bổ sung. */
-const NGUON_TIEN = ['PV Combank','Vietinbank','VIB','AB Bank','BIDV','Tiền giấy'];
-const NGUON_TIEN_MAT = ['VIB','AB Bank','Tiền giấy'];        // theo quy ước của Trung tâm
+/* V2.13 — TÁCH "BIDV Thầy Mỹ" RA KHỎI "BIDV"
+   Trung tâm có HAI chỗ mang tên BIDV, trước nay gom làm một nên không đối
+   soát được:
+     · BIDV          — tài khoản của Trung tâm, nhận tiền lệ phí thi qua web
+     · BIDV Thầy Mỹ  — két tiền gửi ngoài, Trung tâm xem như tiền mặt
+   Nên BIDV Thầy Mỹ xếp vào nhóm TIỀN MẶT, theo đúng cách Kế toán vẫn phân
+   nhóm trong bảng đối chiếu. */
+const NGUON_TIEN = ['PV Combank','Vietinbank','VIB','AB Bank','BIDV','BIDV Thầy Mỹ','Tiền giấy'];
+const NGUON_TIEN_MAT = ['VIB','AB Bank','BIDV Thầy Mỹ','Tiền giấy'];
 const NGUON_CHUYEN_KHOAN = ['PV Combank','Vietinbank','BIDV'];
 
 function chuanNguon(v){
@@ -1471,7 +1534,10 @@ function chuanNguon(v){
   const map = {pvcom:'PV Combank', vietin:'Vietinbank', vib:'VIB',
                ab:'AB Bank', bidv:'BIDV', tiengiay:'Tiền giấy', tienmat:'Tiền giấy'};
   if(map[k]) return map[k];
-  if(k.indexOf('bidv')===0) return 'BIDV';         // "BIDV ANH MỸ"
+  /* V2.13 — tên nào bắt đầu bằng "BIDV" mà có chữ "Mỹ" thì là két Thầy Mỹ:
+     "BIDV ANH MỸ" · "BIDV A Mỹ" · "BIDV Thầy Mỹ" đều về một mối.
+     Còn "BIDV" trơn hay "BIDV Trung tâm" vẫn là tài khoản của Trung tâm. */
+  if(k.indexOf('bidv')===0) return k.slice(4).indexOf('my')>=0 ? 'BIDV Thầy Mỹ' : 'BIDV';
   return '';
 }
 
